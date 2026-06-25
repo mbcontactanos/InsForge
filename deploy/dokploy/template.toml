@@ -1,0 +1,53 @@
+# =============================================================================
+# Plantilla Dokploy — InsForge (self-host, 1 stack por workspace)
+# =============================================================================
+# Dokploy procesa este archivo al crear el servicio Compose:
+#   - [variables]  -> genera secretos y dominio UNA vez por despliegue
+#   - [config.env] -> inyecta esas variables en el compose (substitucion ${...})
+#   - [config.domains] -> crea el dominio en Traefik apuntando a insforge:7130
+#
+# Cada vez que despliegas esta plantilla en un proyecto NUEVO de Dokploy,
+# se regeneran ${domain} y los ${password:N} => workspace nuevo, BD aislada,
+# URL propia. Eso es tu "multi-workspace estilo Cloud" en self-host.
+# =============================================================================
+
+[variables]
+# ${domain} genera un host: tu dominio configurado o un *.traefik.me de prueba.
+main_domain      = "${domain}"
+postgres_password = "${password:32}"
+jwt_secret        = "${password:64}"
+encryption_key    = "${password:32}"
+admin_password    = "${password:16}"
+
+[config]
+
+# --- Dominio: todo same-origin sobre el puerto 7130 -------------------------
+domains = [
+  { serviceName = "insforge", port = 7130, host = "${main_domain}", https = true, certificateType = "letsencrypt" },
+]
+
+# --- Env inyectado al stack -------------------------------------------------
+# URL publica: el backend la usa para OAuth/OpenAPI. El dashboard se auto-
+# detecta solo (window.location.origin), asi que cambiar el dominio en el
+# panel basta y NO requiere rebuild.
+env = [
+  "API_BASE_URL=https://${main_domain}",
+  "VITE_API_BASE_URL=https://${main_domain}",
+  "POSTGRES_USER=postgres",
+  "POSTGRES_DB=insforge",
+  "POSTGRES_PASSWORD=${postgres_password}",
+  "JWT_SECRET=${jwt_secret}",
+  "ENCRYPTION_KEY=${encryption_key}",
+  "ROOT_ADMIN_USERNAME=admin@example.com",
+  "ROOT_ADMIN_PASSWORD=${admin_password}",
+  "WORKER_TIMEOUT_MS=60000",
+  # Opcionales — rellena en el panel si los necesitas:
+  "OPENROUTER_API_KEY=",
+  "STRIPE_TEST_SECRET_KEY=",
+  "STRIPE_LIVE_SECRET_KEY=",
+  "AWS_S3_BUCKET=",
+  "AWS_REGION=",
+  "AWS_ACCESS_KEY_ID=",
+  "AWS_SECRET_ACCESS_KEY=",
+  "S3_ENDPOINT_URL=",
+]
